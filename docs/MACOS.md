@@ -6,7 +6,7 @@ code (game rules, mix engine, card database, importer, phone web app) is shared 
 
 | Piece | Windows | macOS |
 | --- | --- | --- |
-| Board link (Bluetooth LE) | WinRT GATT (`DropMixBoard.cs`) | CoreBluetooth helper app (`DropMixBoard.Mac.cs` + `Mac/ble-helper.swift`) |
+| Board link (Bluetooth LE) | WinRT GATT transport (`DropMixBoard.cs`) | CoreBluetooth helper transport (`DropMixBoard.Mac.cs` + `Mac/ble-helper.swift`) |
 | Audio output | NAudio `WaveOutEvent` (`Playback.cs`) | CoreAudio default-output AudioUnit (`Playback.Mac.cs` + `CoreAudioOut.cs`) |
 | Window | Photino + WebView2 on an STA thread | Photino + WKWebView on the main thread |
 | Importer images | `System.Drawing` | SkiaSharp (same code on both platforms) |
@@ -106,27 +106,30 @@ ask again.
 
 ### Board link: `ble-helper.app`
 
-`OpenMix.Board` keeps the reverse-engineered protocol layer (`BoardProtocol`, `SlotTracker`, `BoardLeds`,
-`CardSignature`) untouched. On Windows, `DropMixBoard.cs` talks WinRT GATT; on macOS, `DropMixBoard.Mac.cs` exposes
-the same public surface and drives `ble-helper.app`:
+`DropMixBoard` is one partial class split into a platform-neutral protocol layer and two transports:
 
-- The helper (`src/OpenMix.Board/Mac/ble-helper.swift`) is a ~500-line Swift program using CoreBluetooth. It is
-  compiled during `dotnet build` by the `BuildBleHelper` target in `OpenMix.Board.csproj` and copied to the output as
-  `ble-helper.app` with `Mac/ble-helper-Info.plist`.
-- `DropMixBoard.Mac.cs` listens on a private Unix domain socket (`/tmp/om-ble-<pid>-<rand>.sock`) and launches the
-  helper with `open -n -g ble-helper.app --args <socket>`. Commands and events are newline-delimited JSON:
-  `scan`, `connect`, `write`, `read`, `disconnect`, `scan_all`, `quit` in; `found`, `scan_out_of_range`,
-  `connected`, `notify`, `disconnected`, `write_done`, `read_done`, `log` out.
-- The helper scans with `CBCentralManager` (matching the board's card-service UUID or the `DropMix` name prefix,
-  reporting weak boards as out-of-range, with the same automatic read-size logic in C#), connects, discovers the card
-  service, device-info service and battery service, subscribes to `DATA_TX`/`OP_STS`/`BTN_STS`, reads the firmware
-  string, and then reports `connected`. Writes are queued per characteristic; `withResponse` writes await
-  CoreBluetooth's completion, `withoutResponse` writes complete when handed to the stack.
-- Pairing: CoreBluetooth bonds automatically the first time an encrypted characteristic is accessed, so there is no
-  equivalent of the Windows code's `EnsurePairedAsync`; the board uses Just Works / ConfirmOnly.
-- The Windows-only `RequestPreferredConnectionParameters` call has no CoreBluetooth equivalent and isn't needed.
-- `dotnet run --project src/OpenMix.Board.TestConsole -- --scan` lists BLE advertisers on macOS through the same
-  helper (`DropMixBoard.ScanAllAsync`).
+- `DropMixBoard.Shared.cs` — everything above the link, written once for both platforms: the public events and
+  properties, slot tracking, request/response framing (`RequestAsync`), polling (`PollAsync`, `RunPollLoopAsync`),
+  card UID and signature reads, LED writes, battery reads, and the `BoardCharacteristic` enum the transports map to
+  their GATT handles. The pure helpers (`BoardProtocol`, `SlotTracker`, `BoardLeds`, `CardSignature`) are untouched.
+- `DropMixBoard.cs` (Windows) — WinRT GATT: scan by service UUID/name, pair, discover services and characteristics,
+  subscribe, and map `BoardCharacteristic` to `GattCharacteristic`.
+- `DropMixBoard.Mac.cs` (macOS) — the same `BoardCharacteristic` contract over `ble-helper.app`. It listens on a
+  private Unix domain socket (`/tmp/om-ble-<pid>-<rand>.sock`) and launches the helper with
+  `open -n -g ble-helper.app --args <socket>`. Commands and events are newline-delimited JSON: `scan`, `connect`,
+  `write`, `read`, `disconnect`, `quit` in; `found`, `scan_out_of_range`, `connected`, `notify`, `disconnected`,
+  `write_done`, `read_done`, `log` out. The C# side owns the scan and 8-second ready timeouts and reconnect logic.
+- The helper (`src/OpenMix.Board/Mac/ble-helper.swift`) is a ~470-line Swift program using CoreBluetooth, compiled
+  during `dotnet build` by the `BuildBleHelper` target in `OpenMix.Board.csproj` and copied to the output as
+  `ble-helper.app` with `Mac/ble-helper-Info.plist`. It scans with `CBCentralManager` (matching the board's card
+  service UUID or the `DropMix` name prefix, reporting weak boards as out-of-range), connects, discovers the card,
+  device-info and battery services, subscribes to `DATA_TX`/`OP_STS`/`BTN_STS`, reads the firmware string, then
+  reports `connected`. Writes are queued per characteristic; `withResponse` writes await CoreBluetooth's completion,
+  `withoutResponse` writes complete when handed to the stack. Pairing is automatic: CoreBluetooth bonds the first
+  time an encrypted characteristic is accessed (the board uses Just Works / ConfirmOnly), so there is no macOS
+  equivalent of `EnsurePairedAsync`, and no equivalent of `RequestPreferredConnectionParameters` is needed.
+- `TestConsole --scan` (list every BLE advertiser) stays Windows-only; on macOS the helper scans only for DropMix
+  boards, as the Windows board driver does.
 
 ### Audio: CoreAudio output
 
@@ -169,8 +172,12 @@ Verified on an Apple Silicon Mac (macOS 26):
 - Solution builds for macOS (`net9.0`) and still cross-compiles for the Windows TFMs (`-p:OS=Windows_NT
   -p:EnableWindowsTargeting=true`).
 - `OpenMix.Board.TestConsole --selftest`: 34/34 protocol checks pass.
-- CoreBluetooth helper: compiles, launches through LaunchServices, scans and lists nearby BLE advertisers
-  (`TestConsole --scan`).
+- Board driver split: Windows and macOS transports both compile (Windows cross-targeted on this Mac) with one shared
+  protocol layer.
+- CoreBluetooth helper: compiles, launches through LaunchServices, scans (clean `scan_timeout` with no board nearby;
+  earlier advertiser scans found nearby BLE devices), and the helper protocol rejects unknown peripherals and
+  unavailable characteristics cleanly; `TestConsole --board` runs the full 15 s scan cycle with no leftover helper
+  processes.
 - CoreAudio output: starts, renders real-time frames from `MixEngine.Read`, stops and disposes cleanly.
 - Photino window opens on the main thread (setup screen served from the host), bundled tools are found in
   `Contents/Resources/tools`, adb install from a local platform-tools zip works, SkiaSharp image helpers pass

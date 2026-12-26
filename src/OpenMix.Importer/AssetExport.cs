@@ -175,27 +175,16 @@ public static class AssetExport
 
     internal static void RunTool(string exe, Action<string> log, params string[] args)
     {
-        ProcessStartInfo psi;
-        if (exe.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
-        {
-            // Framework-dependent .NET tools (the portable AssetStudioModCLI and Il2CppDumper on macOS): run via dotnet.
-            var muxer = DotnetMuxer();
-            psi = new ProcessStartInfo(muxer) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-            psi.ArgumentList.Add(exe);
-            foreach (var a in args) psi.ArgumentList.Add(a);
-            var root = Path.GetDirectoryName(muxer);
-            if (!string.IsNullOrEmpty(root) && Directory.Exists(Path.Combine(root, "host", "fxr"))) psi.Environment["DOTNET_ROOT"] = root;
-            psi.Environment["DOTNET_ROLL_FORWARD"] = "LatestMajor";   // Il2CppDumper targets net7; roll it forward onto the bundled runtime
-        }
-        else
-        {
-            psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
-            foreach (var a in args) psi.ArgumentList.Add(a);
-            // AssetStudioModCLI (Windows .exe build) needs the .NET 9 runtime: use the private copy installed with
-            // OpenMix when present.
-            var dotnet = ToolPaths.FindDir("dotnet");
-            if (dotnet != null && Directory.Exists(Path.Combine(dotnet, "host", "fxr"))) psi.Environment["DOTNET_ROOT"] = dotnet;
-        }
+        // Framework-dependent .NET tools (.dll: the portable AssetStudioModCLI and Il2CppDumper on macOS) run through
+        // the dotnet muxer, rolled forward onto OpenMix's private runtime when one is bundled.
+        bool isDll = exe.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
+        var muxer = isDll ? DotnetMuxer() : exe;
+        var psi = new ProcessStartInfo(muxer) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        if (isDll) psi.ArgumentList.Add(exe);
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        var dotnetRoot = isDll ? Path.GetDirectoryName(muxer) : ToolPaths.FindDir("dotnet");
+        if (!string.IsNullOrEmpty(dotnetRoot) && Directory.Exists(Path.Combine(dotnetRoot, "host", "fxr"))) psi.Environment["DOTNET_ROOT"] = dotnetRoot;
+        if (isDll) psi.Environment["DOTNET_ROLL_FORWARD"] = "LatestMajor";   // Il2CppDumper targets net7
         using var p = Process.Start(psi)!;
         var err = p.StandardError.ReadToEndAsync();
         string? line; string last = "";

@@ -45,9 +45,7 @@ if (args.Contains("--scan"))
     w.Start(); await Task.Delay(15000); w.Stop();
     Console.WriteLine($"done ({seen.Count} advertisers).");
 #else
-    // macOS: the same listing through the CoreBluetooth helper (see OpenMix.Board/Mac/ble-helper.swift)
-    int advertisers = await DropMixBoard.ScanAllAsync(TimeSpan.FromSeconds(15), Console.WriteLine);
-    Console.WriteLine($"done ({advertisers} advertisers).");
+    Console.WriteLine("--scan (list BLE advertisers) is Windows-only; on macOS the CoreBluetooth helper scans just for DropMix boards — try --board or --board-trace.");
 #endif
     return 0;
 }

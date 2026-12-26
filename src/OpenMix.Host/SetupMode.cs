@@ -147,34 +147,25 @@ static class SetupMode
             var exe = Environment.ProcessPath!;
             // Inside OpenMix.app (…/OpenMix.app/Contents/MacOS/OpenMix) relaunch through LaunchServices, so macOS
             // treats the new process as the app bundle again (Bluetooth permission, local-network prompt) rather
-            // than as a bare executable.
-            var macOsDir = Path.GetDirectoryName(exe);
-            var contentsDir = macOsDir != null ? Path.GetDirectoryName(macOsDir) : null;
-            var appDir = OperatingSystem.IsMacOS() && macOsDir != null && contentsDir != null
-                         && Path.GetFileName(macOsDir) == "MacOS" && Path.GetFileName(contentsDir) == "Contents"
-                ? Path.GetDirectoryName(contentsDir) : null;
-            if (appDir != null && appDir.EndsWith(".app", StringComparison.OrdinalIgnoreCase) && Directory.Exists(appDir))
-            {
-                var open = new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false };
-                open.ArgumentList.Add("-n");
-                open.ArgumentList.Add("-a");
-                open.ArgumentList.Add(Path.GetFullPath(appDir));
-                if (args.Length > 0)
-                {
-                    open.ArgumentList.Add("--args");
-                    foreach (var a in args) open.ArgumentList.Add(a);
-                }
-                Process.Start(open);
-            }
-            else
-            {
-                var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
-                foreach (var a in args) psi.ArgumentList.Add(a);
-                Process.Start(psi);
-            }
+            // than as a bare executable; elsewhere start the same executable directly.
+            var bundle = MacAppBundle(exe);
+            var psi = bundle != null ? new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false } : new ProcessStartInfo(exe) { UseShellExecute = false };
+            if (bundle != null) { psi.ArgumentList.Add("-n"); psi.ArgumentList.Add("-a"); psi.ArgumentList.Add(bundle); if (args.Length > 0) psi.ArgumentList.Add("--args"); }
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            Process.Start(psi);
         }
         Environment.Exit(0);
         return Task.CompletedTask;
+    }
+
+    /// <summary>The .app bundle containing a running executable, if it lives at …/X.app/Contents/MacOS/X.</summary>
+    static string? MacAppBundle(string exe)
+    {
+        if (!OperatingSystem.IsMacOS()) return null;
+        var dir = new DirectoryInfo(Path.GetDirectoryName(exe)!);
+        if (dir.Name != "MacOS" || dir.Parent?.Name != "Contents") return null;
+        var app = dir.Parent.Parent;
+        return app != null && app.Name.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ? app.FullName : null;
     }
 
     static bool LooksLikeZip(string f)
