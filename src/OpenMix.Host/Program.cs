@@ -824,6 +824,21 @@ app.MapPost("/api/cardcontent/confirm", () => { cardContent.Confirm(); return Re
 app.MapPost("/api/cardcontent/cancel", () => { cardContent.Cancel(); return Results.Ok(); });
 app.MapPost("/api/cardcontent/delete", () => { cardContent.DeleteAll(); return Results.Ok(); });
 app.MapPost("/api/collection/reset", () => { collection.Reset(); claim.Dirty = true; return Results.Ok(); });
+// Cards not yet in the collection, by playlist (Menu → Cards → Collection → Missing cards)
+app.MapGet("/api/collection/missing", () =>
+{
+    var owned = collection.OwnedCids();
+    return decks.Decks.Select(d => new
+    {
+        icon = d.Icon, name = d.Name, kind = d.Kind, season = d.Season,
+        total = table.AllCards.Count(c => c.Icon == d.Icon),
+        missing = table.AllCards.Where(c => c.Icon == d.Icon && !owned.Contains(c.Cid)).Select(c => new
+        {
+            cid = c.Cid, name = c.Name, artist = c.Artist, type = c.Type.ToString(), power = c.Power,
+            image = c.ImageName, art = File.Exists(Path.Combine(pngDir, c.ImageName + ".png")),
+        }).ToArray(),
+    }).ToArray();
+});
 
 // table UI sounds (SFXCard/button_select, slider, card_removed, Actions/SplashAnim): bank clips, random variant
 app.MapPost("/api/uisfx", (MixRequest req) =>

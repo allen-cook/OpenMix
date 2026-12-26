@@ -1249,6 +1249,14 @@
     .bd-pop { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 70; display: flex; align-items: center; gap: 30px; padding: 24px 40px; background: #000d; border-radius: 20px; box-shadow: 0 0 0 4px #fff3; animation: bd-pop 6s ease forwards; pointer-events: none; }
     .bd-pop small { display: block; font-size: 22px; letter-spacing: .2em; color: #FFC800; } .bd-pop b { display: block; font-size: 52px; letter-spacing: .1em; } .bd-pop span { display: block; font-size: 26px; color: #ccc; max-width: 760px; }
     @keyframes bd-pop { 0% { opacity: 0; transform: translateX(-50%) translateY(40px); } 8%, 85% { opacity: 1; transform: translateX(-50%) translateY(0); } 100% { opacity: 0; } }
+    .md-grid { position: absolute; left: 90px; right: 90px; top: 290px; bottom: 76px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px 44px; overflow-y: auto; align-content: start; scrollbar-width: thin; }
+    .md-cell { display: flex; align-items: center; gap: 20px; min-height: 104px; }
+    .md-art { flex: none; width: 104px; height: 104px; border-radius: 10px; overflow: hidden; background: #1a1a1a; display: grid; place-items: center; }
+    .md-art img.art { width: 100%; height: 100%; object-fit: cover; } .md-art img.ph { width: 64px; height: 64px; object-fit: contain; opacity: .55; }
+    .md-cell b { display: block; font-size: 26px; letter-spacing: .06em; } .md-cell span { display: block; font-size: 21px; color: #bbb; }
+    .md-cell small { display: block; font-size: 18px; color: #888; letter-spacing: .14em; margin-top: 3px; }
+    .md-done { grid-column: 1 / -1; text-align: center; font-size: 38px; letter-spacing: .14em; color: #7dff8a; padding-top: 160px; }
+    .md-sum { position: absolute; left: 90px; right: 90px; bottom: 24px; text-align: center; font-size: 24px; letter-spacing: .14em; color: #aaa; }
     .gd-list { position: absolute; left: 40px; top: 140px; bottom: 30px; width: 520px; overflow-y: auto; scrollbar-width: thin; }
     .gd-h { font-size: 30px; font-weight: 800; letter-spacing: .14em; color: #aaa; margin: 24px 0 10px; }
     .gd-i { font-size: 32px; letter-spacing: .06em; padding: 14px 18px; border-radius: 10px; cursor: pointer; } .gd-i.on { background: #ffffff1a; }
@@ -1504,7 +1512,7 @@ ${cardContentRows()}
         <div class="mn-btn" data-a="mn-go" data-to="mixes" style="left:1305px;top:315px;width:330px;height:330px"><div class="ic" style="width:330px;height:330px;-webkit-mask-image:url('/ui/sys_mixes');mask-image:url('/ui/sys_mixes')"></div><div class="lb" style="top:388px">MIXES</div></div>`;
       html += menuSlots(state);
     } else if (scr === 'modes') {
-      html += topbar(LT('Menu_ModeSelect', 'Modes').toUpperCase(), backBtn('main'), `<img src="/ui/sys_text_guide" class="mn-top-ic" alt="">`);
+      html += topbar(LT('Menu_ModeSelect', 'Modes').toUpperCase(), backBtn('main'), `<img data-a="mn-go" data-to="guide" src="/ui/sys_text_guide" class="mn-top-ic" alt="guide">`);
       html += MODE_LIST.map(x => `<div class="mn-btn" data-a="mn-mode" data-mode="${x.id}" style="left:${x.x - 187}px;top:292px;width:375px;height:375px">
           <div class="ic" style="width:375px;height:375px;-webkit-mask-image:url('/ui/${x.icon}');mask-image:url('/ui/${x.icon}')"></div>
           <div class="lb" style="top:400px">${x.label}</div>
@@ -1512,7 +1520,7 @@ ${cardContentRows()}
       html += `<div class="o-heavy o-click" data-a="mn-mode" data-mode="mixgrid" style="position:absolute;left:0;right:0;top:860px;text-align:center;font-size:30px;letter-spacing:.2em;color:#888">MIXGRID · UNRELEASED</div>`;
       html += menuSlots(state);
     } else if (scr === 'cards') {
-      html += topbar('CARDS', backBtn('main'), `<img src="/ui/sys_text_guide" class="mn-top-ic" alt=""><img src="/ui/sys_settings" class="mn-top-ic" alt="">`);
+      html += topbar('CARDS', backBtn('main'), `<img data-a="mn-go" data-to="guide" src="/ui/sys_text_guide" class="mn-top-ic" alt="guide"><img data-a="mn-go" data-to="settings" src="/ui/sys_settings" class="mn-top-ic" alt="settings">`);
       const b = (x, icon, label, to) => `<div class="mn-btn${to ? '' : ' dim'}" ${to ? `data-a="mn-go" data-to="${to}"` : ''} style="left:${x - 165}px;top:300px;width:330px;height:330px">
           <div class="ic" style="width:330px;height:330px;-webkit-mask-image:url('/ui/${icon}');mask-image:url('/ui/${icon}')"></div><div class="lb" style="top:370px;line-height:1.2">${label}</div></div>`;
       html += b(510, 'sys_deckedit', 'DECK<br>BUILDER', 'deckbuilder') + b(960, 'sys_collection', 'COLLECTION', 'decks') + b(1410, 'sys_register', 'ADD TO<br>COLLECTION', 'claim');
@@ -1533,6 +1541,8 @@ ${cardContentRows()}
       html += guideHtml();
     } else if (scr === 'badges') {
       html += badgesHtml();
+    } else if (scr === 'missing') {
+      html += missingHtml();
     } else if (scr === 'deckbuilder') {
       html += deckBuilderHtml();
     } else if (scr === 'claim') {
@@ -1543,7 +1553,7 @@ ${cardContentRows()}
       // Collection, used as the deck manager: lit decks are the ones virtual hands draw from
       if (!decksCache || Date.now() - decksAt > 8000) { decksAt = Date.now(); fetch('/api/decks').then(r => r.json()).then(d => { decksCache = d; window.OrigUI.render(lastState); }).catch(() => {}); }
       const d = decksCache;
-      html += topbar('COLLECTION', backBtn('cards'), `<img src="/ui/sys_text_guide" class="mn-top-ic" alt="">`);
+      html += topbar('COLLECTION', backBtn('cards'), `<img data-a="mn-go" data-to="guide" src="/ui/sys_text_guide" class="mn-top-ic" alt="guide">`);
       if (d) {
         const total = d.decks.reduce((a, x) => a + x.count, 0);
         const s1 = LT('Season_1', 'Series 1').toUpperCase(), s2 = LT('Season_2', 'Series 2').toUpperCase(), packs = LT('Item_Playlist', 'Playlists').toUpperCase();
@@ -1560,7 +1570,8 @@ ${cardContentRows()}
             <div class="st o-click" data-a="mn-go" data-to="claim" title="${esc(LT('Collection_InCollection', 'Owned'))}"><i style="-webkit-mask-image:url('/ui/sys_register');mask-image:url('/ui/sys_register')"></i><div><b>${d.ownedCount || 0}</b><small>/${d.totalCards || 0}</small></div></div>
             <div class="st o-click" data-a="mn-go" data-to="badges" title="Badges"><i style="width:150px;height:170px;-webkit-mask-image:url('/ui/icon_badgecount');mask-image:url('/ui/icon_badgecount')"></i><div><b>${badgesCache ? badgesCache.reduce((a, g) => a + g.unlocked, 0) : '…'}</b><small>/${badgesCache ? badgesCache.reduce((a, g) => a + g.badges.length, 0) : 224}</small></div></div>
             <div style="font-size:28px;letter-spacing:.1em;color:#bbb;line-height:1.5">TAP A DECK TO TURN IT ON OR OFF.<br>CARDS ON THE BOARD ALWAYS COUNT.</div>
-            <div class="o-click" data-a="mn-decks-all" style="margin-top:30px;font-size:30px;font-weight:700;letter-spacing:.14em;text-decoration:underline">USE EVERY DECK</div></div>${groups}</div></div>`;
+            <div class="o-click" data-a="mn-decks-all" style="margin-top:30px;font-size:30px;font-weight:700;letter-spacing:.14em;text-decoration:underline">USE EVERY DECK</div>
+            <div class="o-click" data-a="mn-go" data-to="missing" style="margin-top:14px;font-size:30px;font-weight:700;letter-spacing:.14em;text-decoration:underline">MISSING CARDS (${(d.totalCards || 0) - (d.ownedCount || 0)})</div></div>${groups}</div></div>`;
       }
     }
     const root = layer('mn-root'), sx = root.querySelector('.col-wrap')?.scrollLeft || 0;
@@ -1731,6 +1742,24 @@ ${cardContentRows()}
     return `<div class="bd-pop">${shield({ ...u, done: true }, 170)}<div><small>BADGE UNLOCKED</small><b>${esc(u.title).toUpperCase()}</b><span>${esc(u.text)}</span></div></div>`;
   }
 
+  // ---- Missing cards (Menu → Cards → Collection → Missing cards): what the collection doesn't own yet, by playlist ----
+  let missingCache = null, missingAt = 0, missingDeck = null;
+  function missingHtml() {
+    if (!missingCache || Date.now() - missingAt > 5000) { missingAt = Date.now(); fetch('/api/collection/missing').then(r => r.json()).then(d => { missingCache = d; window.OrigUI.render(lastState); }).catch(() => {}); }
+    const all = missingCache || [];
+    if ((!missingDeck || !all.some(x => x.icon === missingDeck)) && all.length) missingDeck = (all.find(x => x.missing.length) || all[0]).icon;
+    const g = all.find(x => x.icon === missingDeck) || all[0];
+    const tabs = all.map(x => `<div class="${x.icon === (g && g.icon) ? 'on' : ''}" data-a="md-deck" data-p="${x.icon}" title="${esc(x.name)}">
+        <i style="-webkit-mask-image:url('/ui/${x.icon}');mask-image:url('/ui/${x.icon}')"></i><small>${x.total - x.missing.length}/${x.total}</small></div>`).join('');
+    const cells = !g ? '' : g.missing.length ? g.missing.map(c => `<div class="md-cell"><div class="md-art">${c.art
+        ? `<img class="art" src="/art/${encodeURIComponent(c.image)}" alt="" loading="lazy">`
+        : `<img class="ph" src="/ui/${CARD_SPR[c.type] || 'sys_wild_card'}" alt="">`}</div>
+        <div><b>${esc(c.name).toUpperCase()}</b><span>${esc(c.artist)}</span><small>${esc(c.type === 'Fx' ? 'FX' : c.type).toUpperCase()} · LEVEL ${c.power || '—'}</small></div></div>`).join('')
+      : `<div class="md-done">YOU HAVE EVERY CARD IN ${esc((g.name || '').toUpperCase())}.</div>`;
+    const left = all.reduce((a, x) => a + x.missing.length, 0);
+    return topbar('MISSING CARDS', backBtn('decks'), '') + `<div class="bd-decks">${tabs}</div><div class="md-grid">${cells}</div><div class="md-sum">${left} CARD${left === 1 ? '' : 'S'} NOT IN YOUR COLLECTION YET</div>`;
+  }
+
   // ---- GUIDE (TutorialViewer): the original's tutorials, slide images and texts (data/guide.json + the text table) ----
   let guideData = null, guideSel = 2, guideSlide = 0;
   const locText = k => OMLoc.t(k, '');
@@ -1753,9 +1782,9 @@ ${cardContentRows()}
   const boardIcon = st => { const b = st.board || {}; return b.enabled && b.state !== 'connected' ? `<img data-a="bd-open" src="/ui/sys_bluetooth" class="mn-top-ic bd-pulse" alt="board" title="Connect the DropMix board">` : ''; };
   function drawBoardUi(state) {
     const b = state.board || {};
-    let el = document.getElementById('bd-layer');
-    if (!el) { el = document.createElement('div'); el.id = 'bd-layer'; }
-    if (stage.lastElementChild !== el) stage.appendChild(el);
+    let bd = document.getElementById('bd-layer');
+    if (!bd) { bd = document.createElement('div'); bd.id = 'bd-layer'; stage.appendChild(bd); }
+    let el = bd;
     if (b.state === 'connected' && bdPanel) bdPanel = false;               // auto-dismiss once the board is ready
     if (b.forcedOff && !bdForcedSeen) { bdForcedSeen = true; bdPopup = 'forced'; }
     if (b.state === 'connected') bdForcedSeen = false;
@@ -1913,6 +1942,7 @@ ${cardContentRows()}
       else if (a === 'st-text') { const t = e.target.closest('[data-t]').dataset.t; fetch('/api/text/' + t).then(r => r.text()).then(txt => { textView = { t, txt }; window.OrigUI.render(lastState); }); }
       else if (a === 'tv-x') { textView = null; window.OrigUI.render(lastState); }
       else if (a === 'bdg-deck') { badgeDeck = e.target.closest('[data-p]').dataset.p; window.OrigUI.render(lastState); }
+      else if (a === 'md-deck') { missingDeck = e.target.closest('[data-p]').dataset.p; window.OrigUI.render(lastState); }
       else if (a === 'gd-pick') { guideSel = +e.target.closest('[data-i]').dataset.i; guideSlide = 0;
         if ((guideData[guideSel] || {}).title === 'Walkthrough_TutorialEntry') { startWalk(); return; }
         window.OrigUI.render(lastState); }
@@ -2057,7 +2087,18 @@ ${cardContentRows()}
       const r = this._render(state); drawPause();
       const n = (state.pads || []).filter(p => p.top).length;     // SnapshotManager.CanTakeSnapshot: minRequiredCards (imported)
       stage.querySelectorAll('.mx-save').forEach(b => b.classList.toggle('can', TB.snapshotMinCards != null && n >= TB.snapshotMinCards));
-      if (document.body.classList.contains('orig')) { drawBoardUi(state); let hs = document.getElementById('hs-layer'); if (!hs) { hs = document.createElement('div'); hs.id = 'hs-layer'; } if (stage.lastElementChild !== hs) stage.appendChild(hs); setHtml(hs, scoresHtml(state.mode || {}) + textViewHtml() + badgePopHtml(state) + walkHtml(state) + cardContentFx(state)); walkFx(state); }
+      if (document.body.classList.contains('orig')) {
+        drawBoardUi(state);
+        let hs = document.getElementById('hs-layer'); if (!hs) { hs = document.createElement('div'); hs.id = 'hs-layer'; stage.appendChild(hs); }
+        if (stage.lastElementChild !== hs) stage.appendChild(hs);
+        setHtml(hs, scoresHtml(state.mode || {}) + textViewHtml() + walkHtml(state) + cardContentFx(state));
+        // Badge unlock pop-ups have their own layer: hs-layer's innerHTML changes with download progress, scores and
+        // tutorial text, and rebuilding the pop-up would restart its 6 s animation over and over (it flashed). bp-layer
+        // is created once, before hs-layer, and never moved, so unrelated redraws can't touch a running pop-up.
+        let bp = document.getElementById('bdp-layer'); if (!bp) { bp = document.createElement('div'); bp.id = 'bdp-layer'; stage.insertBefore(bp, hs); }
+        setHtml(bp, badgePopHtml(state));
+        walkFx(state);
+      }
       if (window.__menu !== 'deckbuilder' && dbOpenSent) { dbOpenSent = false; post('/api/deckbuilder', { open: false }); }
       if (window.__menu !== 'claim' && clOpenSent) { clOpenSent = false; post('/api/collection/claim', { open: false }); }   // left the screen: cards play again   // left the checker: cards play again
       return r;
