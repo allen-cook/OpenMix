@@ -999,15 +999,16 @@ app.MapGet("/api/watch", async (HttpContext ctx) =>
     catch (OperationCanceledException) { }
 });
 
-// card art
+// card art (Cache-Control only on hits: a 404 fetched before "Download My Collection" must stay uncached so
+// WebKit doesn't keep showing a missing image after the art has been downloaded)
 app.MapGet("/art/{image}", (HttpContext ctx, string image) =>
 {
     var safe = Path.GetFileNameWithoutExtension(image);
-    ctx.Response.Headers.CacheControl = "public, max-age=86400";
     var jpg = Path.Combine(thumbDir, safe + ".jpg");
-    if (File.Exists(jpg)) return Results.File(jpg, "image/jpeg");
+    if (File.Exists(jpg)) { ctx.Response.Headers.CacheControl = "public, max-age=86400"; return Results.File(jpg, "image/jpeg"); }
     var png = Path.Combine(pngDir, safe + ".png");
-    return File.Exists(png) ? Results.File(png, "image/png") : Results.NotFound();
+    if (File.Exists(png)) { ctx.Response.Headers.CacheControl = "public, max-age=86400"; return Results.File(png, "image/png"); }
+    return Results.NotFound();
 });
 // Original game UI art (slot frames, logo, icons, crowd), served from the ripped assets.
 string uiDir = Path.Combine(root, "assets_raw");

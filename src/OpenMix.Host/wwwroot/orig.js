@@ -1139,16 +1139,19 @@
     .mn-play img { position: absolute; inset: 0; width: 100%; height: 100%; }
     .mn-play .lb { position: absolute; left: -100px; right: -100px; top: 450px; text-align: center; font-size: 54px; letter-spacing: .16em; }
     .mn-top-ic { height: 54px; cursor: pointer; }
+    .mn-top-tx { font-size: 30px; font-weight: 700; letter-spacing: .12em; cursor: pointer; white-space: nowrap; }
     .cn-ic { display: grid; place-items: center; height: 54px; color: #fff; cursor: pointer; }
     .cn-ic svg { pointer-events: none; }
     .col-wrap { position: absolute; left: 0; right: 0; top: 140px; height: 800px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     .col-wrap::-webkit-scrollbar { display: none; }
     .col-row { display: flex; gap: 60px; padding: 0 80px; height: 100%; align-items: flex-start; }
+    /* Sized so the hint text and the "Use every deck"/"Missing cards" links under the three counters stay inside the
+       800 px column instead of being clipped by .col-wrap's overflow-y: hidden. */
     .col-stats { flex: none; width: 520px; padding-top: 10px; }
-    .col-stats h3 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: .1em; } .col-stats h4 { margin: 0 0 30px; font-size: 34px; font-weight: 400; letter-spacing: .1em; }
-    .col-stats .st { display: flex; align-items: center; gap: 30px; margin-bottom: 40px; }
-    .col-stats .st i { width: 170px; height: 220px; background: #fff; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
-    .col-stats .st b { font-family: var(--o-din); font-size: 110px; font-weight: 700; } .col-stats .st small { font-family: var(--o-din); font-size: 50px; }
+    .col-stats h3 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: .1em; } .col-stats h4 { margin: 0 0 14px; font-size: 34px; font-weight: 400; letter-spacing: .1em; }
+    .col-stats .st { display: flex; align-items: center; gap: 24px; margin-bottom: 10px; }
+    .col-stats .st i { width: 110px; height: 140px; background: #fff; -webkit-mask: center / contain no-repeat; mask: center / contain no-repeat; }
+    .col-stats .st b { font-family: var(--o-din); font-size: 90px; font-weight: 700; } .col-stats .st small { font-family: var(--o-din); font-size: 42px; }
     .col-grp { flex: none; padding-top: 10px; }
     .col-grp h3 { margin: 0; font-size: 36px; font-weight: 800; letter-spacing: .1em; } .col-grp h4 { margin: 0 0 30px; font-size: 34px; font-weight: 400; letter-spacing: .1em; }
     .col-tiles { display: flex; gap: 60px; }
@@ -1553,7 +1556,7 @@ ${cardContentRows()}
       // Collection, used as the deck manager: lit decks are the ones virtual hands draw from
       if (!decksCache || Date.now() - decksAt > 8000) { decksAt = Date.now(); fetch('/api/decks').then(r => r.json()).then(d => { decksCache = d; window.OrigUI.render(lastState); }).catch(() => {}); }
       const d = decksCache;
-      html += topbar('COLLECTION', backBtn('cards'), `<img data-a="mn-go" data-to="guide" src="/ui/sys_text_guide" class="mn-top-ic" alt="guide">`);
+      html += topbar('COLLECTION', backBtn('cards'), `${d ? `<span data-a="mn-go" data-to="missing" class="mn-top-tx" title="Cards not in your collection">MISSING ${(d.totalCards || 0) - (d.ownedCount || 0)}</span>` : ''}<img data-a="mn-go" data-to="guide" src="/ui/sys_text_guide" class="mn-top-ic" alt="guide">`);
       if (d) {
         const total = d.decks.reduce((a, x) => a + x.count, 0);
         const s1 = LT('Season_1', 'Series 1').toUpperCase(), s2 = LT('Season_2', 'Series 2').toUpperCase(), packs = LT('Item_Playlist', 'Playlists').toUpperCase();
@@ -1569,9 +1572,9 @@ ${cardContentRows()}
             <div class="st"><i style="-webkit-mask-image:url('/ui/sys_collection_card_outline');mask-image:url('/ui/sys_collection_card_outline')"></i><div><b>${d.cardCount}</b><small>/${total}</small></div></div>
             <div class="st o-click" data-a="mn-go" data-to="claim" title="${esc(LT('Collection_InCollection', 'Owned'))}"><i style="-webkit-mask-image:url('/ui/sys_register');mask-image:url('/ui/sys_register')"></i><div><b>${d.ownedCount || 0}</b><small>/${d.totalCards || 0}</small></div></div>
             <div class="st o-click" data-a="mn-go" data-to="badges" title="Badges"><i style="width:150px;height:170px;-webkit-mask-image:url('/ui/icon_badgecount');mask-image:url('/ui/icon_badgecount')"></i><div><b>${badgesCache ? badgesCache.reduce((a, g) => a + g.unlocked, 0) : '…'}</b><small>/${badgesCache ? badgesCache.reduce((a, g) => a + g.badges.length, 0) : 224}</small></div></div>
-            <div style="font-size:28px;letter-spacing:.1em;color:#bbb;line-height:1.5">TAP A DECK TO TURN IT ON OR OFF.<br>CARDS ON THE BOARD ALWAYS COUNT.</div>
-            <div class="o-click" data-a="mn-decks-all" style="margin-top:30px;font-size:30px;font-weight:700;letter-spacing:.14em;text-decoration:underline">USE EVERY DECK</div>
-            <div class="o-click" data-a="mn-go" data-to="missing" style="margin-top:14px;font-size:30px;font-weight:700;letter-spacing:.14em;text-decoration:underline">MISSING CARDS (${(d.totalCards || 0) - (d.ownedCount || 0)})</div></div>${groups}</div></div>`;
+            <div style="font-size:23px;letter-spacing:.1em;color:#bbb;line-height:1.35">TAP A DECK TO TURN IT ON OR OFF.<br>CARDS ON THE BOARD ALWAYS COUNT.</div>
+            <div class="o-click" data-a="mn-decks-all" style="margin-top:16px;font-size:28px;font-weight:700;letter-spacing:.14em;text-decoration:underline">USE EVERY DECK</div>
+            <div class="o-click" data-a="mn-go" data-to="missing" style="margin-top:8px;font-size:28px;font-weight:700;letter-spacing:.14em;text-decoration:underline">MISSING CARDS (${(d.totalCards || 0) - (d.ownedCount || 0)})</div></div>${groups}</div></div>`;
       }
     }
     const root = layer('mn-root'), sx = root.querySelector('.col-wrap')?.scrollLeft || 0;

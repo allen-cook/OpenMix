@@ -198,6 +198,17 @@ DropMix 1.9.0 APK + `main.21.obb`:
 - CoreAudio output renders real-time frames from `MixEngine.Read`; Photino window on the main thread; bundled tools
   found in `Contents/Resources/tools`; adb install from the pinned zip; SkiaSharp image helpers; `OpenMix.app` builds,
   signs ad-hoc and passes `codesign --verify --deep --strict`.
+- Freestyle with the real board: placing a card updates the pads (card art shows) and starts the mix (e.g. `Bring Me To
+  Life` set 95 BPM/E minor; the DropMix button transitioned to 128 BPM/C major). The card's music loop itself is
+  silent with only the game's files: its patches name 1,442 encrypted `.mogg` stems across the 117 downloaded cards
+  and none has a plain `.ogg`/`.wav` beside it (by design — see `docs/GETTING_STARTED.md`); OpenMix now logs that
+  when a loop renders silent. OBB sounds (transitions, voice lines, UI sounds) are readable.
+
+UI fixes made after the first play session: the Collection screen's left column no longer clips its hint/links (its
+counters were compacted) and it shows `MISSING <n>` in the top bar and a `MISSING CARDS (n)` link (the new Missing
+cards screen); the top-bar `?`/gear icons work on every menu screen; badge unlock pop-ups no longer flash (they have
+their own layer, and the board/score layers are no longer re-inserted on every 400 ms redraw); `/art` 404s are no
+longer sent with a long cache lifetime, so art downloaded later always appears.
 
 Not yet verified:
 
