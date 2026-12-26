@@ -17,6 +17,12 @@ using OpenMix.Game;
 
 if (args.Length > 0 && args[0] == "--import") { Environment.ExitCode = ImportCli.Run(args[1..]); return; }
 var opt = Options.Parse(args);
+// Setup → game hand-off on macOS: the setup instance passes its pid so the replacement (launched before the old
+// window closes and ends that process) waits for the HTTP port to be free before starting.
+if (opt.WaitPid is int waitPid and > 0)
+{
+    try { using var old = System.Diagnostics.Process.GetProcessById(waitPid); old.WaitForExit(15000); } catch { /* already gone */ }
+}
 string? foundRoot = opt.Root ?? TryFindContentRoot();
 if (foundRoot == null)
 {   // first run: no imported content yet -> the setup screen (import from the user's own APK + OBB), then restart.
@@ -1155,6 +1161,7 @@ sealed class BoardStatus
 sealed class Options
 {
     public int Port = 5080; public bool Board; public bool NoBoard; public bool BoardTrace; public bool NoAudio; public bool NoWindow; public bool BoardSim; public bool NoGate; public int Hand = 5;
+    public int WaitPid;   // macOS setup → game hand-off: wait for this process (the setup window) to exit first
     public double GraceSeconds = 15; public string? Root; public string Mode = "freestyle";
     public static Options Parse(string[] a)
     {
@@ -1174,6 +1181,7 @@ sealed class Options
                 case "--no-gate": o.NoGate = true; break;
 #endif
                 case "--hand": o.Hand = int.Parse(a[++i]); break;
+                case "--wait-pid": o.WaitPid = int.Parse(a[++i]); break;
                 case "--grace": o.GraceSeconds = double.Parse(a[++i], System.Globalization.CultureInfo.InvariantCulture); break;
                 case "--root": case "--content": o.Root = a[++i]; break;
                 case "--mode": o.Mode = a[++i]; break;

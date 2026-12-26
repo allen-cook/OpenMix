@@ -103,6 +103,28 @@ else
         unzip -q -o "$z" -d "$TOOLS/Il2CppDumper"
         rm -f "$TOOLS/Il2CppDumper/Il2CppDumper.exe"
     fi
+    # Non-interactive config, as in installer/build.ps1: the stock config.json waits for a key press at exit
+    # ("Press any key to exit..."), which crashes when the app has no console. Rewritten every build so cached
+    # tools folders are fixed too (a --tools-dir copy keeps its stock config; SceneDump patches a copy at run time).
+    cat > "$TOOLS/Il2CppDumper/config.json" <<'JSON'
+{
+  "DumpMethod": true,
+  "DumpField": true,
+  "DumpProperty": true,
+  "DumpAttribute": true,
+  "DumpFieldOffset": true,
+  "DumpMethodOffset": true,
+  "DumpTypeDefIndex": true,
+  "GenerateDummyDll": true,
+  "GenerateStruct": false,
+  "DummyDllAddToken": true,
+  "RequireAnyKey": false,
+  "ForceIl2CppVersion": false,
+  "ForceVersion": 16,
+  "ForceDump": false,
+  "NoRedirectedPointer": false
+}
+JSON
 
     # Private .NET 9 runtime for those two tools (the app itself is published self-contained).
     if [ ! -x "$TOOLS/dotnet/dotnet" ]; then

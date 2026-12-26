@@ -180,6 +180,11 @@ public static class AssetExport
         bool isDll = exe.EndsWith(".dll", StringComparison.OrdinalIgnoreCase);
         var muxer = isDll ? DotnetMuxer() : exe;
         var psi = new ProcessStartInfo(muxer) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+        // AssetStudioModCLI creates its cache folder ("temp") in the current directory. A windowed app launched from
+        // Finder/LaunchServices has "/" as its working directory, where that fails (Read-only file system: /temp/),
+        // so tools run from a writable temp folder.
+        psi.WorkingDirectory = Path.Combine(Path.GetTempPath(), "OpenMix-tool-work");
+        Directory.CreateDirectory(psi.WorkingDirectory);
         if (isDll) psi.ArgumentList.Add(exe);
         foreach (var a in args) psi.ArgumentList.Add(a);
         var dotnetRoot = isDll ? Path.GetDirectoryName(muxer) : ToolPaths.FindDir("dotnet");

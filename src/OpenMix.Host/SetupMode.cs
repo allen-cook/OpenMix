@@ -125,12 +125,14 @@ static class SetupMode
         {
             lock (Lock) if (_state != "done") return Results.BadRequest();
             _restart = true;
+            // macOS: closing the window ends this process, so launch the replacement before stopping (see below).
+            if (OperatingSystem.IsMacOS()) StartMacReplacement(args);
             _ = Task.Run(async () => { await Task.Delay(300); life.StopApplication(); });
             return Results.Ok();
         });
 
         Say("waiting for your game files");
-        if (noWindow) Console.WriteLine($"Setup: {HostGuard.WindowUrl($"http://localhost:{port}/setup.html")}");
+        Console.WriteLine($"Setup: {HostGuard.WindowUrl($"http://localhost:{port}/setup.html")}");
         // Blocking waits keep this method on the caller's thread (the process main thread), because the Photino
         // window must be created there on macOS. Setup's background work already runs on its own tasks/threads.
         if (noWindow) app.RunAsync().GetAwaiter().GetResult();
@@ -141,21 +143,35 @@ static class SetupMode
             using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(3));
             try { app.StopAsync(stop.Token).GetAwaiter().GetResult(); } catch { }
         }
-        if (_restart)
+        // Windows only: on macOS the process ends when the setup window closes (AppKit terminates an app when its
+        // last window closes), so the replacement was already launched by StartMacReplacement from /api/setup/finish.
+        if (_restart && !OperatingSystem.IsMacOS())
         {
             try { File.Delete(ApkPath); File.Delete(ObbPath); } catch { }
-            var exe = Environment.ProcessPath!;
-            // Inside OpenMix.app (…/OpenMix.app/Contents/MacOS/OpenMix) relaunch through LaunchServices, so macOS
-            // treats the new process as the app bundle again (Bluetooth permission, local-network prompt) rather
-            // than as a bare executable; elsewhere start the same executable directly.
-            var bundle = MacAppBundle(exe);
-            var psi = bundle != null ? new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false } : new ProcessStartInfo(exe) { UseShellExecute = false };
-            if (bundle != null) { psi.ArgumentList.Add("-n"); psi.ArgumentList.Add("-a"); psi.ArgumentList.Add(bundle); if (args.Length > 0) psi.ArgumentList.Add("--args"); }
+            var psi = new ProcessStartInfo(Environment.ProcessPath!) { UseShellExecute = false };
             foreach (var a in args) psi.ArgumentList.Add(a);
             Process.Start(psi);
         }
         Environment.Exit(0);
         return Task.CompletedTask;
+    }
+
+    /// <summary>macOS setup → game hand-off. StopApplication closes the only window, and Photino's macOS app delegate
+    /// terminates the process when its last window closes, so the relaunch can't happen after window(...) returns as
+    /// on Windows. Instead: remove the uploaded archives, start the replacement now (LaunchServices inside
+    /// OpenMix.app, else the same executable directly) with --wait-pid so it lets this process release the HTTP port
+    /// first, and let /api/setup/finish stop this instance. The new instance finds the imported content and starts
+    /// the game.</summary>
+    static void StartMacReplacement(string[] args)
+    {
+        try { File.Delete(ApkPath); File.Delete(ObbPath); } catch { }
+        var exe = Environment.ProcessPath!;
+        var bundle = MacAppBundle(exe);
+        var psi = bundle != null ? new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false } : new ProcessStartInfo(exe) { UseShellExecute = false };
+        if (bundle != null) { psi.ArgumentList.Add("-n"); psi.ArgumentList.Add("-a"); psi.ArgumentList.Add(bundle); psi.ArgumentList.Add("--args"); }
+        psi.ArgumentList.Add("--wait-pid"); psi.ArgumentList.Add(Environment.ProcessId.ToString());
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        Process.Start(psi);
     }
 
     /// <summary>The .app bundle containing a running executable, if it lives at …/X.app/Contents/MacOS/X.</summary>

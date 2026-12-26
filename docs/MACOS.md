@@ -145,10 +145,15 @@ buffer is shorter, so the board lights may lead the music slightly on a real boa
 ### Window
 
 Photino.NET is cross-platform (WKWebView on macOS), but its window loop must run on the process main thread there.
-`Program.cs` and `SetupMode.cs` now start Kestrel with blocking waits so control never leaves the main thread, and
-`RunTableWindow` runs the window directly on macOS (Windows still uses its own STA thread). The setup → restart flow
-relaunches `OpenMix.app` through LaunchServices (`open -n -a ... --args ...`) so the new process keeps the app
-bundle's identity.
+`Program.cs` and `SetupMode.cs` start Kestrel with blocking waits so control never leaves the main thread, and
+`RunTableWindow` runs the window directly on macOS (Windows still uses its own STA thread).
+
+Photino's macOS app delegate terminates the application when its last window closes, so the setup → game hand-off
+can't happen after `window(...)` returns as it does on Windows. When **Start OpenMix** is clicked, the setup instance
+deletes the uploaded archives, launches its replacement through LaunchServices
+(`open -n -a OpenMix.app --args --wait-pid <pid> ...`, keeping the app-bundle identity) and then stops;
+`--wait-pid` makes the replacement wait for the setup process to exit so it can bind port 5080, after which it starts
+the game normally. In normal play, closing the table window ends the process the same way.
 
 ### Importer
 
@@ -156,6 +161,13 @@ bundle's identity.
   cancel button, card thumbnails, reading font atlas alpha) now uses SkiaSharp, which works on both platforms.
 - `AssetExport.RunTool` runs `.dll` tools through the dotnet muxer and sets `DOTNET_ROLL_FORWARD=LatestMajor` so
   Il2CppDumper's net7 build runs on the bundled net9 runtime; `AssetStudioModCLI` uses the portable net9 build.
+- Tools run from a writable temp folder (`$TMPDIR/OpenMix-tool-work`): AssetStudioModCLI creates its `temp` cache
+  folder in the current directory, and for an app launched from Finder that directory is `/` (read-only).
+- Il2CppDumper must not wait for a key press: the stock `config.json` has `"RequireAnyKey": true`, which throws
+  `Console.ReadKey` when there is no console (after the dump has already succeeded). `installer/mac/build.sh` writes a
+  non-interactive `config.json`, as `installer/build.ps1` does on Windows; if a user-supplied tool folder still has
+  the stock config (`--il2cppdumper` / `OPENMIX_IL2CPPDUMPER`), `SceneDump` copies it to the work directory and
+  patches the copy.
 - The Arial fallback font comes from `/System/Library/Fonts/Supplemental/arial.ttf` on macOS.
 - Hard links use libc's `link(2)` (Windows keeps `CreateHardLink`).
 
@@ -165,32 +177,35 @@ bundle's identity.
 `adb`, `NOTICE.txt` and `source.properties`, marks `adb` executable and checks `adb version`. Bundling adb in the app
 is optional (`--with-adb`); if `adb` is already on `PATH` it is used as-is.
 
-## Status and what still needs hardware testing
+## Status
 
-Verified on an Apple Silicon Mac (macOS 26):
+Verified on an Apple Silicon Mac (macOS 26) with a physical DropMix board (firmware `C3410_CSR_GTR_PR03`), cards, and a
+DropMix 1.9.0 APK + `main.21.obb`:
 
 - Solution builds for macOS (`net9.0`) and still cross-compiles for the Windows TFMs (`-p:OS=Windows_NT
-  -p:EnableWindowsTargeting=true`).
-- `OpenMix.Board.TestConsole --selftest`: 34/34 protocol checks pass.
-- Board driver split: Windows and macOS transports both compile (Windows cross-targeted on this Mac) with one shared
-  protocol layer.
-- CoreBluetooth helper: compiles, launches through LaunchServices, scans (clean `scan_timeout` with no board nearby;
-  earlier advertiser scans found nearby BLE devices), and the helper protocol rejects unknown peripherals and
-  unavailable characteristics cleanly; `TestConsole --board` runs the full 15 s scan cycle with no leftover helper
-  processes.
-- CoreAudio output: starts, renders real-time frames from `MixEngine.Read`, stops and disposes cleanly.
-- Photino window opens on the main thread (setup screen served from the host), bundled tools are found in
-  `Contents/Resources/tools`, adb install from a local platform-tools zip works, SkiaSharp image helpers pass
-  synthetic tests, `OpenMix.app` builds, signs ad-hoc and passes `codesign --verify --deep --strict`.
+  -p:EnableWindowsTargeting=true`); `OpenMix.Board.TestConsole --selftest` passes 34/34.
+- Board on real hardware through `ble-helper.app`: scan/find, connect (CoreBluetooth bonded automatically, no pairing
+  dialog), firmware `C3410_CSR_GTR_PR03` and battery reads, EQ button indication (`BTN_STS 01`), 437/437 `A3` polls
+  answered, single card add/lift, two-card stack events, multi-card delta → `A5` full resync
+  (`81 05 A5 22 53 5E AD` → `resynced [8787, 24237]`), and LED writes (`led_time`, `imd_led`) accepted.
+- Full setup import from the app running with `/` as its working directory: images/text (2409 assets, 1504 files
+  placed, FX pictograms cropped, pointer tinted), fonts (3 TTFs rebuilt), sounds (1101 FMOD sounds + 246 instruments),
+  MixGrid levels, scene settings (6658 objects dumped; walkthrough, guide, lanes, party, coin curve, FMOD mix and game
+  tables imported). Content: 316 MB under `~/Library/Application Support/OpenMix/content`.
+- Setup → game hand-off: clicking Start OpenMix removes the uploaded archives, exits the setup process, and the
+  replacement launched with `--wait-pid` comes up in game mode — `cards: 440`, `audio: playing on default output`,
+  table server on `:5080`, window open, board auto-connected (`boardStatus.state: connected`, battery 100).
+- CoreAudio output renders real-time frames from `MixEngine.Read`; Photino window on the main thread; bundled tools
+  found in `Contents/Resources/tools`; adb install from the pinned zip; SkiaSharp image helpers; `OpenMix.app` builds,
+  signs ad-hoc and passes `codesign --verify --deep --strict`.
 
-Not yet verified (needs a physical DropMix board, cards, and the user's game files):
+Not yet verified:
 
-- Full board session on macOS: bonding prompt, polling cadence, card add/remove events, LED writes, battery reads,
-  link-loss/reconnect behaviour. The wire protocol and tracker are the shared, self-tested code; the CoreBluetooth
-  transport is what is new and untested against hardware.
-- A complete import from a real DropMix 1.9.0 APK + OBB on macOS (the tools run and are wired up, but the full
-  pipeline needs the game files).
-- Board-light latency tuning against CoreAudio's output latency.
+- Interactive play in the app: adding cards to the collection (board signature check and UI), downloading card
+  content from the card server, phone controllers joining over Wi-Fi, Clash/Party/Lanes/MixGrid flows, and
+  board-light scenes against CoreAudio's output latency (use `POST /api/board/lights {"offset": s}` to tune).
+- Board link-loss/reconnect under the host (the helper reports disconnects; the host's reconnect loop is the shared
+  Windows code) — not yet observed on macOS hardware.
 - Developer ID signing and notarization (no Apple Developer certificate was available here).
 
 If the board misbehaves on macOS, run with `--board-trace` (or the test console's `--trace`) and compare the
