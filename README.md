@@ -1,8 +1,8 @@
 # OpenMix
 
-An unofficial, fan-made Windows player for **DropMix** boards and cards.
+An unofficial, fan-made Windows and macOS player for **DropMix** boards and cards.
 
-DropMix's app is gone from the stores, but the boards and cards still work. OpenMix lets you keep playing on a Windows PC:
+DropMix's app is gone from the stores, but the boards and cards still work. OpenMix lets you keep playing on a Windows PC or a Mac:
 
 - It connects to your DropMix board over Bluetooth.
 - It plays the mix on the PC's speakers.
@@ -74,11 +74,13 @@ the parts it can read: MIDI, sampler instruments, voice lines and sound effects.
 
 ## Requirements
 
-- Windows 10 (1903) or 11, 64-bit, with Bluetooth LE
-- Microsoft Edge WebView2 (already installed on Windows 11)
+- Windows 10 (1903) or 11, 64-bit, with Bluetooth LE, and Microsoft Edge WebView2 (already installed on Windows 11)
+- or macOS 12 or later, Apple Silicon or Intel, with Bluetooth LE (see [docs/MACOS.md](docs/MACOS.md))
 - A DropMix board and cards, and the DropMix 1.9.0 app (with its OBB) on an Android phone or as files
 
 ## Install
+
+### Windows
 
 Download `OpenMix-Setup-<version>.exe` from this repository's Releases page and run it. It installs for your
 Windows account only and doesn't need administrator rights. The optional firewall rule, which lets phones join,
@@ -87,12 +89,30 @@ asks for approval.
 The installer isn't code-signed, so Windows SmartScreen may say it's from an unknown publisher. Choose
 **More info → Run anyway** if you downloaded it from this repository's Releases page.
 
+### macOS
+
+Build `OpenMix.app` from source (the build is not notarized yet, so it is not offered as a download):
+
+```bash
+bash installer/mac/build.sh            # downloads the pinned import tools, publishes, signs ad-hoc and zips
+open build/mac/OpenMix.app
+```
+
+Drag `OpenMix.app` to Applications if you like. On first launch macOS asks for Bluetooth and local-network access
+(the Bluetooth prompt comes from OpenMix's small helper app, "OpenMix Bluetooth Helper"); allow both so the board and
+phones work. Everything OpenMix stores lives in `~/Library/Application Support/OpenMix`. Full details, signing options
+and the current hardware-testing status are in [docs/MACOS.md](docs/MACOS.md).
+
 ## Build
 
 ```bash
 dotnet build OpenMix.sln -c Release
 dotnet run -c Release --project src/OpenMix.Board.TestConsole -- --selftest
 ```
+
+On macOS the same commands work (with the Xcode command line tools installed); `dotnet build` also builds the
+CoreBluetooth helper app `ble-helper.app` with `swiftc`. See [docs/MACOS.md](docs/MACOS.md) for the bundle layout and
+`bash installer/mac/build.sh` for the app build.
 
 Import from files without starting the game:
 
@@ -113,12 +133,12 @@ Debug builds also accept `--board-sim` (a simulated board) and `--no-gate`, for 
 
 | Project | What it is |
 |---|---|
-| `OpenMix.Board` | Bluetooth LE driver and protocol for the DropMix board (see `docs/BOARD.md`) |
+| `OpenMix.Board` | Bluetooth LE driver and protocol for the DropMix board (see `docs/BOARD.md`; macOS: `Mac/ble-helper.swift`) |
 | `OpenMix.Cards` | Card database and deck catalogue |
 | `OpenMix.Game` | The game modes and rules |
-| `OpenMix.Audio` | The mix engine: MIDI, sampler, time-stretch, effects |
+| `OpenMix.Audio` | The mix engine: MIDI, sampler, time-stretch, effects (macOS output: `CoreAudioOut.cs`) |
 | `OpenMix.Importer` | Builds the game content from the user's own APK and OBB, and downloads card content on request |
-| `OpenMix.Host` | The app: window, phone web app, board link, first-run setup |
+| `OpenMix.Host` | The app: window, phone web app, board link, first-run setup (macOS bundle: `installer/mac/`) |
 
 `src/OpenMix.Importer/Resources` holds two manifests and nothing else:
 - `content_manifest.tsv` lists, for each image or text file OpenMix uses, which asset in the game's files holds it (file name and asset ID).

@@ -19,8 +19,10 @@ if (args.Length > 0 && args[0] == "--import") { Environment.ExitCode = ImportCli
 var opt = Options.Parse(args);
 string? foundRoot = opt.Root ?? TryFindContentRoot();
 if (foundRoot == null)
-{   // first run: no imported content yet -> the setup screen (import from the user's own APK + OBB), then restart
-    await SetupMode.RunAsync(opt.Port, opt.NoWindow, args, (url, life) => RunTableWindow(url, life));
+{   // first run: no imported content yet -> the setup screen (import from the user's own APK + OBB), then restart.
+    // Blocking (not awaited) keeps this on the process main thread: on macOS the Photino window must run there,
+    // and SetupMode starts its window from the calling thread.
+    SetupMode.RunAsync(opt.Port, opt.NoWindow, args, (url, life) => RunTableWindow(url, life)).GetAwaiter().GetResult();
     return;
 }
 string root = foundRoot;
@@ -1015,21 +1017,25 @@ Console.WriteLine("Phones on the same Wi-Fi can join at:");
 foreach (var ip in LanAddresses()) Console.WriteLine($"   http://{ip}:{opt.Port}/");
 Console.WriteLine($"   (this PC: http://localhost:{opt.Port}/)");
 if (opt.NoWindow) Console.WriteLine($"Table (host controls): {HostGuard.WindowUrl($"http://localhost:{opt.Port}/table.html")}");
-Console.WriteLine("If phones can't reach it, allow OpenMix through Windows Firewall (Private networks).");
+Console.WriteLine(OperatingSystem.IsMacOS()
+    ? "If phones can't reach it, allow OpenMix to accept incoming connections when macOS asks (System Settings → Network → Firewall)."
+    : "If phones can't reach it, allow OpenMix through Windows Firewall (Private networks).");
 Console.WriteLine();
 
 app.Lifetime.ApplicationStopping.Register(() => { boardCts.Cancel(); player?.Dispose(); });
 if (opt.NoWindow) app.Run();
 else
 {
-    // Standalone app: the table lives in DropMix's own native window (Photino: WebView2 on Windows, WebKitGTK on
-    // Linux). The server for the phones runs inside this process; closing the window stops everything.
-    await app.StartAsync();
+    // Standalone app: the table lives in OpenMix's own native window (Photino: WebView2 on Windows, WKWebView on
+    // macOS, WebKitGTK on Linux). The server for the phones runs inside this process; closing the window stops everything.
+    // Kestrel serves on background threads, so the main thread waits here and hands it straight to RunTableWindow:
+    // Photino's window loop must run on the process main thread on macOS.
+    app.StartAsync().GetAwaiter().GetResult();
     RunTableWindow(HostGuard.WindowUrl($"http://localhost:{opt.Port}/table.html"), app.Lifetime);
     Console.WriteLine("window: closed — shutting down");
     // stop cleanly (board link, audio) but don't wait on open phone/table streams: the window closing means off
     using (var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
-        try { await app.StopAsync(stopCts.Token); } catch { }
+        try { app.StopAsync(stopCts.Token).GetAwaiter().GetResult(); } catch { }
     Console.WriteLine("stopped");
     Environment.Exit(0);
 }
@@ -1067,11 +1073,13 @@ static string? TryFindContentRoot()
 }
 
 // The big-screen game view: Edge in app mode (chromeless window), else the default browser.
-/// <summary>Opens the table in a native window and blocks until the user closes it (Photino needs an STA thread with
-/// its own message loop). If the app is stopped another way, the window is closed too.</summary>
+/// <summary>Opens the table in a native window and blocks until the user closes it. On Windows Photino needs an
+/// STA thread with its own message loop, so the window runs on a dedicated thread; on macOS (WKWebView/AppKit) it
+/// must run on the process's main thread, which is where the host calls this from. If the app is stopped another
+/// way, the window is closed too.</summary>
 static void RunTableWindow(string url, IHostApplicationLifetime life)
 {
-    var t = new Thread(() =>
+    void Body()
     {
         try
         {
@@ -1083,8 +1091,11 @@ static void RunTableWindow(string url, IHostApplicationLifetime life)
                 .SetContextMenuEnabled(false)
                 .SetDevToolsEnabled(false)
                 .SetLogVerbosity(0);
-            var ico = Path.Combine(AppContext.BaseDirectory, "app.ico");   // OpenMix icon
-            if (File.Exists(ico)) w.SetIconFile(ico);
+            if (OperatingSystem.IsWindows())
+            {
+                var ico = Path.Combine(AppContext.BaseDirectory, "app.ico");   // OpenMix icon (Windows reads .ico; macOS uses the bundle's .icns)
+                if (File.Exists(ico)) w.SetIconFile(ico);
+            }
             w.Load(new Uri(url));
             // if the app stops some other way, close the window — but drop the hook once the window is gone: Close()
             // on a finished window waits forever for its (ended) UI thread
@@ -1093,7 +1104,10 @@ static void RunTableWindow(string url, IHostApplicationLifetime life)
             reg.Dispose();
         }
         catch (Exception ex) { Console.WriteLine($"window: couldn't open ({ex.Message}) — browse to {url}"); Thread.Sleep(Timeout.Infinite); }
-    });
+    }
+
+    if (OperatingSystem.IsMacOS()) { Body(); return; }
+    var t = new Thread(Body);
     if (OperatingSystem.IsWindows()) t.SetApartmentState(ApartmentState.STA);
     t.Start(); t.Join();
 }
