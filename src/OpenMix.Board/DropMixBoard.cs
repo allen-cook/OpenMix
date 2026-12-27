@@ -186,15 +186,12 @@ public sealed partial class DropMixBoard
     private GattCharacteristic? Char(BoardCharacteristic which) => which switch
     {
         BoardCharacteristic.ReqOp => _reqOp,
-        BoardCharacteristic.DataTx => _dataTx,
         BoardCharacteristic.OpSts => _opSts,
         BoardCharacteristic.BtnSts => _btnSts,
         BoardCharacteristic.ImdLed => _imdLed,
         BoardCharacteristic.LedBrtSeq => _ledBrtSeq,
         BoardCharacteristic.LedTime => _ledTime,
         BoardCharacteristic.Battery => _battery,
-        BoardCharacteristic.Firmware => _firmware,
-        _ => null,
     };
 
     private bool HasCharacteristic(BoardCharacteristic which) => Char(which) != null;

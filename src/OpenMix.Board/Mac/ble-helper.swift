@@ -146,6 +146,7 @@ final class BleHelper: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         scanRssiThreshold = (args["rssiThreshold"] as? Int) ?? -60
         scanIgnoreRssi = (args["ignoreRssi"] as? Bool) ?? false
         lastOutOfRange.removeAll()
+        advNames.removeAll()   // advertisement names cached for this scan only (bounded memory across long sessions)
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.scanTimer != nil else { return }
             self.stopScan()
@@ -276,8 +277,10 @@ final class BleHelper: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         case .unknown:
             break
         default:
-            if scanTimer != nil || scanning { failScan(stateText(central.state)) }
-            if connecting { failConnect(stateText(central.state)) }
+            let text = stateText(central.state)
+            if scanTimer != nil || scanning { failScan(text) }
+            // Connecting or connected: failConnect emits connect_failed or disconnected (the C# side reconnects).
+            if connecting || ready { failConnect(text) }
         }
     }
 
@@ -451,6 +454,8 @@ let channel = FileHandle(fileDescriptor: sockFd, closeOnDealloc: true)
 let helper = BleHelper()
 helper.channel = channel
 
+// readabilityHandler runs on a background queue; the lock keeps the line buffer safe even if callbacks overlap.
+let readLock = NSLock()
 var readBuffer = Data()
 channel.readabilityHandler = { fh in
     let d = fh.availableData
@@ -459,14 +464,18 @@ channel.readabilityHandler = { fh in
         DispatchQueue.main.async { helper.shutdown() }
         return
     }
+    readLock.lock()
     readBuffer.append(d)
+    var lines: [String] = []
     while let nl = readBuffer.firstIndex(of: 0x0A) {
         let lineData = readBuffer.subdata(in: readBuffer.startIndex..<nl)
         readBuffer.removeSubrange(readBuffer.startIndex...nl)
         if let line = String(data: lineData, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
-            DispatchQueue.main.async { helper.handle(line: line) }
+            lines.append(line)
         }
     }
+    readLock.unlock()
+    for line in lines { DispatchQueue.main.async { helper.handle(line: line) } }
 }
 
 RunLoop.main.run()

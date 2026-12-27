@@ -165,13 +165,24 @@ static class SetupMode
     static void StartMacReplacement(string[] args)
     {
         try { File.Delete(ApkPath); File.Delete(ObbPath); } catch { }
-        var exe = Environment.ProcessPath!;
-        var bundle = MacAppBundle(exe);
-        var psi = bundle != null ? new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false } : new ProcessStartInfo(exe) { UseShellExecute = false };
-        if (bundle != null) { psi.ArgumentList.Add("-n"); psi.ArgumentList.Add("-a"); psi.ArgumentList.Add(bundle); psi.ArgumentList.Add("--args"); }
-        psi.ArgumentList.Add("--wait-pid"); psi.ArgumentList.Add(Environment.ProcessId.ToString());
-        foreach (var a in args) psi.ArgumentList.Add(a);
-        Process.Start(psi);
+        try
+        {
+            var exe = Environment.ProcessPath!;
+            var bundle = MacAppBundle(exe);
+            var psi = bundle != null ? new ProcessStartInfo("/usr/bin/open") { UseShellExecute = false } : new ProcessStartInfo(exe) { UseShellExecute = false };
+            if (bundle != null) { psi.ArgumentList.Add("-n"); psi.ArgumentList.Add("-a"); psi.ArgumentList.Add(bundle); psi.ArgumentList.Add("--args"); }
+            psi.ArgumentList.Add("--wait-pid"); psi.ArgumentList.Add(Environment.ProcessId.ToString());
+            foreach (var a in args) psi.ArgumentList.Add(a);
+            using var p = Process.Start(psi);
+            // `open` reporting failure (bundle moved, LaunchServices refused): the setup instance still stops below
+            // (closing its window ends the process), so say what happened — relaunching manually lands in the game.
+            if (bundle != null && p != null && p.WaitForExit(5000) && p.ExitCode != 0)
+                Say($"couldn't start OpenMix automatically (open exit code {p.ExitCode}); open OpenMix again from Applications");
+        }
+        catch (Exception e)
+        {
+            Say($"couldn't start OpenMix automatically ({e.Message}); open OpenMix again from Applications");
+        }
     }
 
     /// <summary>The .app bundle containing a running executable, if it lives at …/X.app/Contents/MacOS/X.</summary>

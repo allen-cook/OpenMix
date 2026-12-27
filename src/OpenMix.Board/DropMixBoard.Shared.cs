@@ -2,7 +2,7 @@ namespace OpenMix.Board;
 
 /// <summary>Logical board characteristics (see <see cref="BoardUuids"/>). The transports map these to GATT
 /// characteristics (WinRT objects on Windows, helper names on macOS).</summary>
-public enum BoardCharacteristic { ReqOp, DataTx, OpSts, BtnSts, ImdLed, LedBrtSeq, LedTime, Battery, Firmware }
+public enum BoardCharacteristic { ReqOp, OpSts, BtnSts, ImdLed, LedBrtSeq, LedTime, Battery }
 
 /// <summary>The board API, shared by both platforms. The partial class in DropMixBoard.cs (Windows, WinRT GATT) or
 /// DropMixBoard.Mac.cs (macOS, CoreBluetooth helper) supplies the transport: ConnectAsync, WriteAsync, ReadAsync,

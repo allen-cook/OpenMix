@@ -499,7 +499,9 @@ public sealed class MixEngine
             var song = MidiSong.Load(card.SongDir, card.Part, minor);
             song.FitLoop(card.NumBars);
             var loop = CardSynth.Render(song, _cache, SampleRate, out _, at.bpm, tr, allowFormant: slot0);   // dontAllowMaintainFormant = slot != 0
-            if (!loop.Any(s => s != 0f) && _silentLogged.Add(Path.GetFileName(card.SongDir)))
+            bool anySound = false;
+            for (int i = 0; i < loop.Length && !anySound; i++) anySound = loop[i] != 0f;
+            if (!anySound && _silentLogged.Add(Path.GetFileName(card.SongDir)))
                 Console.WriteLine($"mix: {Path.GetFileName(card.SongDir)}: no playable samples — DropMix's song stems are encrypted; " +
                                   $"add your own .ogg/.wav stems to {card.SongDir}/samples/ (docs/GETTING_STARTED.md)");
             var r = new Rendered(loop, song.LoopBars * 4.0, song.PickupBeats.Where(b => b < song.LoopBars * 4.0).Distinct().OrderBy(b => b).ToArray());

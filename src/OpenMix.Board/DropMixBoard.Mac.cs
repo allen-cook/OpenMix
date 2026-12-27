@@ -20,7 +20,8 @@ public sealed partial class DropMixBoard
 
     // ---- connection ------------------------------------------------------------
 
-    /// <summary>Scan for a board and connect. Returns false on timeout.</summary>
+    /// <summary>Scan for a board and connect. Returns false on timeout. <paramref name="includeOta"/> is part of the
+    /// shared signature; the helper matches the DropMix name prefix, which already covers "Dropmix OTA".</summary>
     public async Task<bool> ConnectAsync(TimeSpan timeout, bool includeOta = false)
     {
         ConnectFailed = false;
@@ -150,14 +151,12 @@ public sealed partial class DropMixBoard
     private static string CharName(BoardCharacteristic which) => which switch
     {
         BoardCharacteristic.ReqOp => "req_op",
-        BoardCharacteristic.DataTx => "data_tx",
         BoardCharacteristic.OpSts => "op_sts",
         BoardCharacteristic.BtnSts => "btn_sts",
         BoardCharacteristic.ImdLed => "imd_led",
         BoardCharacteristic.LedBrtSeq => "led_brt_seq",
         BoardCharacteristic.LedTime => "led_time",
         BoardCharacteristic.Battery => "battery",
-        _ => "firmware",
     };
 
     private bool HasCharacteristic(BoardCharacteristic which) => _ready && _charProps.ContainsKey(CharName(which));
@@ -251,6 +250,9 @@ public sealed partial class DropMixBoard
             try
             {
                 listener.Bind(new UnixDomainSocketEndPoint(sockPath));
+                // Owner-only: the socket carries board data and commands, so other local users must not be able to
+                // connect first. Set before Launch, so the window where a stranger could race the helper is closed.
+                try { File.SetUnixFileMode(sockPath, UnixFileMode.UserRead | UnixFileMode.UserWrite); } catch { }
                 listener.Listen(1);
                 Launch(helper, sockPath);
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);

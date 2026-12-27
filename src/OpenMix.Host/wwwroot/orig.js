@@ -1738,7 +1738,10 @@ ${cardContentRows()}
   }
   // unlock pop-up (badges pop centre-bottom: rainbow shield + title)
   function badgePopHtml(state) {
-    const list = state.badges || [];
+    // The server keeps an unlock in state.badges for its 6 s pop window, but no state push happens when it expires;
+    // filter by the unlock's timestamp here so the 400 ms redraw clears the invisible .bd-pop node on time.
+    const now = Date.now();
+    const list = (state.badges || []).filter(u => !u.at || now - Date.parse(u.at) < 6000);
     const u = list.length ? list[list.length - 1] : null;
     if (!u) return '';
     if (u.id > badgeSeen) { badgeSeen = u.id; badgesCache = null; }
@@ -1764,7 +1767,7 @@ ${cardContentRows()}
   }
 
   // ---- GUIDE (TutorialViewer): the original's tutorials, slide images and texts (data/guide.json + the text table) ----
-  let guideData = null, guideSel = 2, guideSlide = 0;
+  let guideData = null, guideSel = 2, guideSlide = 0, guideFrom = 'main';   // guideFrom: screen its back arrow returns to
   const locText = k => OMLoc.t(k, '');
   const locHtml = t => OMLoc.rich(t);
   function guideHtml() {
@@ -1777,7 +1780,7 @@ ${cardContentRows()}
       : sl ? `<div class="gd-imgs">${(sl.images || []).map(n => `<img src="/ui/${encodeURIComponent(n)}" alt="">`).join('')}</div>
              <div class="gd-txt">${sl.texts.map(k => `<p>${locHtml(locText(k))}</p>`).join('')}</div>
              <div class="gd-nav"><span data-a="gd-prev" class="${guideSlide > 0 ? '' : 'off'}">‹</span><div class="dots">${cur.slides.map((x, i) => `<i class="${i === guideSlide ? 'on' : ''}"></i>`).join('')}</div><span data-a="gd-next" class="${guideSlide < cur.slides.length - 1 ? '' : 'off'}">›</span></div>` : '';
-    return topbar('GUIDE', backBtn('main'), '') + `<div class="gd-list">${list}</div><div class="gd-view">${body}</div>`;
+    return topbar('GUIDE', backBtn(guideFrom), '') + `<div class="gd-list">${list}</div><div class="gd-view">${body}</div>`;
   }
 
   // ---- board connection UI (BoardConnectPanel, BoardBatteryDisplay, BoardBatteryInfoPopup, UnknownCardError) ----
@@ -1951,7 +1954,7 @@ ${cardContentRows()}
         window.OrigUI.render(lastState); }
       else if (a === 'gd-prev') { guideSlide = Math.max(0, guideSlide - 1); window.OrigUI.render(lastState); }
       else if (a === 'gd-next') { guideSlide++; window.OrigUI.render(lastState); }
-      else if (a === 'pz-guide') { pauseOpen = false; post('/api/pause', { on: false }); window.__menu = 'guide'; window.OrigUI.render(lastState); }
+      else if (a === 'pz-guide') { pauseOpen = false; post('/api/pause', { on: false }); guideFrom = 'main'; window.__menu = 'guide'; window.OrigUI.render(lastState); }
       else if (a === 'st-lang') { const ls = (settingsCache && settingsCache.languages) || ['en']; const i = ls.indexOf(settingsCache.language || 'en');
         post('/api/settings', { language: ls[(i + 1) % ls.length] }).then(r => r.json()).then(d => { settingsCache = d; badgesCache = null; window.OrigUI.render(lastState); }); }
       else if (a === 'c-reroll') host('reroll', { side: e.target.closest('[data-side]').dataset.side });
@@ -2005,7 +2008,7 @@ ${cardContentRows()}
       else if (a === 'cc-del') { locLoad(); confirmBox(clText('Menu_Settings_CardCacheDeleteConfirm', 'Remove all card art and music?'), () => post('/api/cardcontent/delete', {}).then(() => { ccAt = 0; })); }
       else if (a === 'menu') { window.__menu = 'main'; window.OrigUI.render(lastState); }
       else if (a === 'mn-close') { window.__menu = null; stage.innerHTML = ''; stage._mode = null; window.OrigUI.render(lastState); }
-      else if (a === 'mn-go') { window.__menu = e.target.closest('[data-to]').dataset.to; window.OrigUI.render(lastState); }
+      else if (a === 'mn-go') { const to = e.target.closest('[data-to]').dataset.to; if (to === 'guide') guideFrom = window.__menu || 'main'; window.__menu = to; window.OrigUI.render(lastState); }
       else if (a === 'mn-mode') { const id = e.target.closest('[data-mode]').dataset.mode; window.__menu = null; stage.innerHTML = ''; stage._mode = null;
         if ((lastState.mode || {}).id !== id) post('/api/mode', { mode: id }); else window.OrigUI.render(lastState); }
       else if (a === 'mn-deck') { const icon = e.target.closest('[data-icon]').dataset.icon;

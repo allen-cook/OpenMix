@@ -38,6 +38,9 @@ if [ "$ARCH" != "arm64" ] && [ "$ARCH" != "x64" ]; then
     echo "--arch must be arm64 or x64" >&2; exit 2
 fi
 RID="osx-$ARCH"
+# The CoreBluetooth helper is compiled by OpenMix.Board with swiftc; when cross-building x64 on an Apple Silicon Mac
+# it needs an explicit target, or it would be left arm64-only inside the x64 bundle.
+if [ "$ARCH" = "x64" ]; then export OPENMIX_SWIFT_TARGET="-target x86_64-apple-macos12.0"; else unset OPENMIX_SWIFT_TARGET 2>/dev/null || true; fi
 
 if ! command -v dotnet >/dev/null 2>&1 && [ -x "$HOME/.dotnet/dotnet" ]; then
     export PATH="$HOME/.dotnet:$PATH"
@@ -126,13 +129,16 @@ else
 }
 JSON
 
-    # Private .NET 9 runtime for those two tools (the app itself is published self-contained).
+    # Private .NET 9 runtime for those two tools (the app itself is published self-contained). The runtime version
+    # is pinned (the installer script itself is Microsoft's, fetched over HTTPS via dot.net, and verifies the payload
+    # against Microsoft's release metadata).
+    DOTNET_RUNTIME_VERSION="9.0.23"
     if [ ! -x "$TOOLS/dotnet/dotnet" ]; then
-        echo "installing a private .NET 9 runtime into tools/dotnet ..."
+        echo "installing private .NET $DOTNET_RUNTIME_VERSION runtime into tools/dotnet ..."
         if [ ! -f "$CACHE/dotnet-install.sh" ]; then
             curl -fsSL -o "$CACHE/dotnet-install.sh" https://dot.net/v1/dotnet-install.sh
         fi
-        bash "$CACHE/dotnet-install.sh" --runtime dotnet --channel 9.0 --architecture "$ARCH" \
+        bash "$CACHE/dotnet-install.sh" --runtime dotnet --version "$DOTNET_RUNTIME_VERSION" --architecture "$ARCH" \
             --install-dir "$TOOLS/dotnet" --no-path >/dev/null
     fi
 

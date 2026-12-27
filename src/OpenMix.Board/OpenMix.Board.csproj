@@ -23,23 +23,28 @@
     <Compile Remove="DropMixBoard.cs" />
   </ItemGroup>
 
-  <!-- macOS: build the CoreBluetooth bridge as a tiny .app bundle (ble-helper.app) with the system Swift compiler.
+  <!-- macOS only: build the CoreBluetooth bridge as a tiny .app bundle (ble-helper.app) with the system Swift compiler.
        It is launched through LaunchServices so macOS attributes Bluetooth permission to its own Info.plist.
-       (IntermediateOutputPath isn't set yet while the project body is evaluated, so spell out the obj path.) -->
-  <PropertyGroup Condition="'$(IsWindowsTarget)' != 'true' and '$(OS)' == 'Unix'">
+       (IntermediateOutputPath isn't set yet while the project body is evaluated, so spell out the obj path.)
+       installer/mac/build.sh sets OPENMIX_SWIFT_TARGET (e.g. "-target x86_64-apple-macos12.0") when it cross-builds
+       x64 on an Apple Silicon Mac; the "cross" folder keeps that helper apart from the host-architecture build. -->
+  <PropertyGroup Condition="'$(IsWindowsTarget)' != 'true' and $([MSBuild]::IsOSPlatform('OSX'))">
     <BleHelperSource>$(MSBuildProjectDirectory)/Mac/ble-helper.swift</BleHelperSource>
     <BleHelperPlist>$(MSBuildProjectDirectory)/Mac/ble-helper-Info.plist</BleHelperPlist>
-    <BleHelperApp>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/ble-helper.app</BleHelperApp>
+    <BleHelperArch Condition="'$(OPENMIX_SWIFT_TARGET)' != ''">cross</BleHelperArch>
+    <BleHelperArch Condition="'$(BleHelperArch)' == ''">host</BleHelperArch>
+    <BleHelperOutDir>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/$(BleHelperArch)/</BleHelperOutDir>
+    <BleHelperApp>$(BleHelperOutDir)ble-helper.app</BleHelperApp>
     <BleHelperBinary>$(BleHelperApp)/Contents/MacOS/ble-helper</BleHelperBinary>
-    <BleHelperStamp>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/ble-helper.stamp</BleHelperStamp>
+    <BleHelperStamp>$(BleHelperOutDir)ble-helper.stamp</BleHelperStamp>
   </PropertyGroup>
 
-  <Target Name="BuildBleHelper" BeforeTargets="AssignTargetPaths" Condition="'$(IsWindowsTarget)' != 'true' and '$(OS)' == 'Unix'"
+  <Target Name="BuildBleHelper" BeforeTargets="AssignTargetPaths" Condition="'$(IsWindowsTarget)' != 'true' and $([MSBuild]::IsOSPlatform('OSX'))"
           Inputs="$(BleHelperSource);$(BleHelperPlist)" Outputs="$(BleHelperStamp)">
-    <Exec Command="mkdir -p &quot;$(BleHelperApp)/Contents/MacOS&quot; &amp;&amp; cp &quot;$(BleHelperPlist)&quot; &quot;$(BleHelperApp)/Contents/Info.plist&quot; &amp;&amp; xcrun swiftc -O -o &quot;$(BleHelperBinary)&quot; &quot;$(BleHelperSource)&quot; -framework CoreBluetooth -framework Foundation &amp;&amp; codesign --force --sign - &quot;$(BleHelperApp)&quot; &amp;&amp; touch &quot;$(BleHelperStamp)&quot;" />
+    <Exec Command="mkdir -p &quot;$(BleHelperApp)/Contents/MacOS&quot; &amp;&amp; cp &quot;$(BleHelperPlist)&quot; &quot;$(BleHelperApp)/Contents/Info.plist&quot; &amp;&amp; xcrun swiftc -O $(OPENMIX_SWIFT_TARGET) -o &quot;$(BleHelperBinary)&quot; &quot;$(BleHelperSource)&quot; -framework CoreBluetooth -framework Foundation &amp;&amp; codesign --force --sign - &quot;$(BleHelperApp)&quot; &amp;&amp; touch &quot;$(BleHelperStamp)&quot;" />
   </Target>
 
-  <Target Name="AddBleHelperToOutput" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildBleHelper" Condition="'$(IsWindowsTarget)' != 'true' and '$(OS)' == 'Unix'">
+  <Target Name="AddBleHelperToOutput" BeforeTargets="AssignTargetPaths" DependsOnTargets="BuildBleHelper" Condition="'$(IsWindowsTarget)' != 'true' and $([MSBuild]::IsOSPlatform('OSX'))">
     <ItemGroup>
       <Content Include="$(BleHelperApp)/Contents/Info.plist">
         <Link>ble-helper.app/Contents/Info.plist</Link>

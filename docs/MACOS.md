@@ -66,8 +66,9 @@ The script:
 1. Downloads the pinned import tools into `build/mac/tools` (hashes verified) unless `--tools-dir` supplies them:
    - AssetStudioModCLI 0.20.0, portable net9 build (`AssetStudioModCLI_net9_portable.zip`)
    - Il2CppDumper 6.7.46, net7 framework-dependent build (`Il2CppDumper-net7-v6.7.46.zip`)
-   - a private .NET 9 runtime (`tools/dotnet`, installed with Microsoft's `dotnet-install.sh`)
-2. Publishes `OpenMix.Host` self-contained for `osx-arm64` or `osx-x64`.
+   - a private .NET 9.0.23 runtime (`tools/dotnet`, installed with Microsoft's `dotnet-install.sh`)
+2. Publishes `OpenMix.Host` self-contained for `osx-arm64` or `osx-x64` (`--arch x64` on an Apple Silicon Mac also
+   compiles the Bluetooth helper with an `x86_64` Swift target).
 3. Assembles `build/mac/OpenMix.app`:
    - `Contents/MacOS/` — the self-contained host, `wwwroot/`, `ble-helper.app`
    - `Contents/Resources/` — `AppIcon.icns` (converted from `app.ico`), `tools/` (AssetStudio, Il2CppDumper,

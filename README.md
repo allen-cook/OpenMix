@@ -38,38 +38,37 @@ OpenMix builds its content from **your own copy** of DropMix version **1.9.0**, 
    start or delete downloads, not phones on your network. You can delete the downloaded content there too.
 
 Where your data goes:
-- **Your PC:** everything OpenMix builds or downloads is stored in `%LOCALAPPDATA%\OpenMix`. The one exception is
-  your verified-cards save (below), which sits in the install folder so it's easy to find and copy.
+- **Your PC:** everything OpenMix imports, downloads or saves (game content, your collection, settings, saved mixes,
+  logs) is stored in `%LOCALAPPDATA%\OpenMix` (`~/Library/Application Support/OpenMix` on macOS).
 - **Your Wi-Fi:** phones on your network can open the game page to play.
 - **The internet:** OpenMix contacts nothing except the card server, and only after you pick Download My Collection.
 
 Ownership checks are part of normal use. They are not tamper-proof copy protection. A card's signature covers its
 serial number but not which card it is; that's how DropMix cards were designed.
 
-### Moving your verified cards to another PC
+### Moving your registered cards to another PC
 
-Every card you add on your board is also saved to `saves\verified-cards.json` in OpenMix's install folder
-(by default `%LOCALAPPDATA%\Programs\OpenMix\saves`). The file holds each card's serial and the signature your board
-returned for it. Nothing else is stored, and it never leaves your PC unless you copy it.
+Every card you add on your board is saved to `collection.json` in the content folder's `data` directory
+(`%LOCALAPPDATA%\OpenMix\content\data\collection.json`; on macOS
+`~/Library/Application Support/OpenMix/content/data/collection.json`). Each entry holds the card's UID, its card id
+and playlist, when it was added, and the signature your board returned for it.
 
 To use your cards on another of your PCs without the board:
 
 1. Install OpenMix there and run its setup.
-2. Copy `verified-cards.json` into that PC's `saves` folder (create the folder if it isn't there yet).
-3. Start OpenMix. It checks every signature again and adds the cards that pass, so you go straight past
-   Add to Collection. Phones can play and you can download your cards' content as usual.
+2. Copy `collection.json` into that PC's `content/data` folder.
+3. Start OpenMix. The collection is loaded from the file, so you go straight past Add to Collection; card-content
+   downloads re-check every signature first, and ignore any entry whose signature doesn't verify.
 
-What's checked on import: each signature must verify against the cards' public key, and which card an entry is always
-comes from its serial, never from anything else in the file. A signed serial counts as one card only, so a save can
-never hold more cards than you verified on a board. Cards you add later on either PC are saved to that PC's file, so
-copy it again to bring them over. Updating or uninstalling OpenMix leaves the `saves` folder alone. Resetting your
-collection empties the save but first keeps a copy beside it as `verified-cards.before-reset.json`.
+One entry is one physical card (its UID), so the collection counts distinct cards, and the same UID is never added
+twice. Cards you add later on either PC are saved to that PC's file, so copy it again to bring them over. Resetting
+your collection empties `collection.json` — copy the file first if you want a backup.
 
 ### Song audio
 
-DropMix's song stems are encrypted. **OpenMix does not decrypt them and does not include any way to.** It plays
-the parts it can read: MIDI, sampler instruments, voice lines and sound effects. It also plays standard
-`.ogg`/`.wav` stems when they're present in a song's folder. To add your own, see
+DropMix's song stems are encrypted. **OpenMix does not decrypt them and does not include any way to.** Voice lines,
+sound effects and the board's own transition and cue sounds play from the game's files; a card's music loops are
+sampler-based and stay silent until plain `.ogg`/`.wav` stems are present in that song's folder. To add your own, see
 [Getting Started: Add Your Own Song Stems](docs/GETTING_STARTED.md).
 
 ## Requirements
